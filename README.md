@@ -1,44 +1,49 @@
 # C++ Order Book — Phase 1 Design
 
+All types live in namespace `exchange`, one header per type under `include/`.
+
 ### Order
 
 ```text
-+------------------------------------------------------------------------------------------------+
-|                                             Order                                              |
-+------------------------------------------------------------------------------------------------+
-| - std::uint64_t orderId_                                                                       |
-| - std::uint64_t price_                                                                         |
-| - std::uint64_t initialQuantity_                                                               |
-| - std::uint64_t remainingQuantity_                                                             |
-| - Side side_                                                                                   |
-+------------------------------------------------------------------------------------------------+
-| + Order(std::uint64_t id, Side side, std::uint64_t price, std::uint64_t quantity)              |
-| + std::uint64_t GetOrderId()                                                                   |
-| + Side GetSide()                                                                               |
-| + std::uint64_t GetPrice()                                                                     |
-| + std::uint64_t GetInitialQuantity()                                                           |
-| + std::uint64_t GetRemainingQuantity()                                                         |
-| + void Fill(std::uint64_t quantity)                                                            |
-| + bool IsFilled()                                                                              |
-+------------------------------------------------------------------------------------------------+
++-------------------------------------------------------------------------------------+
+|                                        Order                                        |
++-------------------------------------------------------------------------------------+
+| - const std::uint64_t orderID_                                                      |
+| - const std::uint64_t price_                                                        |
+| - const std::uint64_t initialQuantity_                                              |
+| - std::uint64_t remainingQuantity_                                                  |
+| - const Side side_                                                                  |
++-------------------------------------------------------------------------------------+
+| + Order(std::uint64_t id, Side side, std::uint64_t price, std::uint64_t quantity)   |
+| + std::uint64_t getOrderID() const                                                  |
+| + Side getSide() const                                                              |
+| + std::uint64_t getPrice() const                                                    |
+| + std::uint64_t getInitialQuantity() const                                          |
+| + std::uint64_t getRemainingQuantity() const                                        |
+| + void fill(std::uint64_t quantity)                                                 |
+| + bool isFilled() const                                                             |
++-------------------------------------------------------------------------------------+
 ```
+
+`orderID_`, `price_`, `initialQuantity_`, and `side_` are `const`: they are fixed when the order is created, and the compiler enforces that no member function changes them. Only `remainingQuantity_` changes, through `fill()`. As a result, `Order` can be copied or moved into a new object but cannot be assigned to (`operator=` is deleted). This is intentional: orders only live in `std::list<Order>`, which never assigns elements. Containers or algorithms that do assign (for example `std::vector<Order>` insert/erase or `std::sort`) are not used with `Order`.
 
 ### OrderBook
 
 ```text
-+------------------------------------------------------------------------------------------------------------+
-|                                                 OrderBook                                                  |
-+------------------------------------------------------------------------------------------------------------+
-| - std::map<std::uint64_t, std::list<Order>, std::greater<std::uint64_t>> bids_                             |
-| - std::map<std::uint64_t, std::list<Order>, std::less<std::uint64_t>> asks_                                |
-| - std::unordered_map<std::uint64_t, OrderLocation> orders_                                                 |
-| - std::uint64_t nextOrderId_                                                                               |
-| - std::mutex mutex_                                                                                        |
-+------------------------------------------------------------------------------------------------------------+
-| + AddOrderResult AddOrder(Side side, std::uint64_t price, std::uint64_t quantity)                          |
-| + bool CancelOrder(std::uint64_t orderId)                                                                  |
-| - std::vector<Trade> MatchOrders()                                                                         |
-+------------------------------------------------------------------------------------------------------------+
++-------------------------------------------------------------------------------------+
+|                                      OrderBook                                      |
++-------------------------------------------------------------------------------------+
+| - std::map<std::uint64_t, std::list<Order>, std::greater<std::uint64_t>> bids_      |
+| - std::map<std::uint64_t, std::list<Order>, std::less<std::uint64_t>> asks_         |
+| - std::unordered_map<std::uint64_t, OrderLocation> orders_                          |
+| - std::uint64_t nextOrderID_{1}                                                     |
+| - std::mutex mutex_                                                                 |
++-------------------------------------------------------------------------------------+
+| + OrderBook()                                                                       |
+| + AddOrderResult addOrder(Side side, std::uint64_t price, std::uint64_t quantity)   |
+| + bool cancelOrder(std::uint64_t orderID)                                           |
+| - std::vector<Trade> matchOrders()                                                  |
++-------------------------------------------------------------------------------------+
 ```
 
 ### AddOrderResult
@@ -47,15 +52,17 @@
 +--------------------------------------------------+
 |                  AddOrderResult                  |
 +--------------------------------------------------+
-| + std::vector<Trade> trades                      |
-| + std::optional<std::uint64_t> orderId           |
+| + std::optional<std::uint64_t> orderID           |
 | + std::uint64_t remainingQuantity                |
+| + std::vector<Trade> trades                      |
 +--------------------------------------------------+
 |                   (no methods)                   |
 +--------------------------------------------------+
 ```
 
-### OrderLocation (struct in OrderLocation.h)
+### OrderLocation (own header: `include/OrderLocation.h`)
+
+`OrderLocation` is a standalone struct in its own header, not a nested struct of `OrderBook`. It exists only for `OrderBook`'s order index (`orders_`); no other code should construct or hold one.
 
 ```text
 +--------------------------------------------------+
@@ -75,7 +82,7 @@
 +--------------------------------------------------+
 |                    TradeInfo                     |
 +--------------------------------------------------+
-| + std::uint64_t orderId                          |
+| + std::uint64_t orderID                          |
 | + std::uint64_t price                            |
 | + std::uint64_t quantity                         |
 +--------------------------------------------------+
@@ -89,8 +96,8 @@
 +--------------------------------------------------+
 |                      Trade                       |
 +--------------------------------------------------+
-| + TradeInfo bidTrade_                            |
-| + TradeInfo askTrade_                            |
+| + TradeInfo bidTrade                             |
+| + TradeInfo askTrade                             |
 +--------------------------------------------------+
 |                   (no methods)                   |
 +--------------------------------------------------+
@@ -109,13 +116,12 @@
 
 ## Supporting types and containers
 
-- `OrderId`, `Price`, `Quantity`: aliases for `std::uint64_t`.
-- `Side`: enum with `Buy` and `Sell`.
-- `Trades`: `std::vector<Trade>`.
-- `BidLevels`: `std::map<Price, std::list<Order>, std::greater<Price>>` — highest bid first.
-- `AskLevels`: `std::map<Price, std::list<Order>, std::less<Price>>` — lowest ask first.
-- `OrderIterator`: iterator into the order list at a price level.
-- `OrderIndex`: `std::unordered_map<OrderId, OrderLocation>` — locates live orders for cancellation.
+- `Side`: scoped enum with `Buy` and `Sell`.
+- Order IDs, prices, and quantities are all `std::uint64_t`.
+- `bids_`: `std::map<std::uint64_t, std::list<Order>, std::greater<std::uint64_t>>` — keyed by price, highest bid first.
+- `asks_`: `std::map<std::uint64_t, std::list<Order>, std::less<std::uint64_t>>` — keyed by price, lowest ask first.
+- `std::list<Order>::iterator`: non-owning iterator to an order within its price level, stored in `OrderLocation`.
+- `orders_`: `std::unordered_map<std::uint64_t, OrderLocation>` — maps an order ID to its location; used to find live orders for cancellation.
 
 ## Responsibilities
 
@@ -130,19 +136,19 @@
 
 ## Matching behavior
 
-1. `AddOrder` inserts an order at the back of the appropriate price-level list (FIFO within a price).
-2. `MatchOrders` compares the best bid and best ask while their prices cross.
+1. `addOrder` inserts an order at the back of the appropriate price-level list (FIFO within a price).
+2. `matchOrders` compares the best bid and best ask while their prices cross.
 3. Each execution fills the smaller remaining quantity and produces **one `Trade`** with two `TradeInfo` values.
 4. Filled orders are removed from their lists and the ID index; empty price levels are removed.
-5. `MatchOrders` returns a `Trades` vector. An order may produce zero, one, or many trades.
-6. `AddOrder` returns `AddOrderResult` for both accepted and rejected submissions; ordinary validation failures (such as zero price or quantity) return a rejected result rather than throwing.
-7. A rejected submission has `orderId = std::nullopt`, `remainingQuantity = 0`, and an empty `trades` vector. No order ID is assigned and the book is unchanged.
-8. An accepted submission has an assigned `orderId`, even if it fills immediately and is removed from the active book. `remainingQuantity` is the unfilled quantity **immediately after this submission's matching**, not a live status value.
+5. `matchOrders` returns a `std::vector<Trade>`. An order may produce zero, one, or many trades.
+6. `addOrder` returns `AddOrderResult` for both accepted and rejected submissions; ordinary validation failures (such as zero price or quantity) return a rejected result rather than throwing.
+7. A rejected submission has `orderID = std::nullopt`, `remainingQuantity = 0`, and an empty `trades` vector. No order ID is assigned and the book is unchanged.
+8. An accepted submission has an assigned `orderID`, even if it fills immediately and is removed from the active book. `remainingQuantity` is the unfilled quantity **immediately after this submission's matching**, not a live status value.
 9. Accepted submissions may rest without trades, partially fill and rest, or fill completely. A subsequent cancellation of an already-filled order returns `false`.
 
 ### AddOrderResult outcomes
 
-| Outcome | `orderId` | `remainingQuantity` | `trades` |
+| Outcome | `orderID` | `remainingQuantity` | `trades` |
 |---|---|---|---|
 | Rejected | `std::nullopt` | `0` | Empty |
 | Accepted, resting | Assigned ID | Original quantity | Empty |
@@ -152,11 +158,11 @@
 
 ## Planned multithreaded architecture — direct submission
 
-Multiple producer threads call `OrderBook::AddOrder()` or `OrderBook::CancelOrder()` **directly**. The `OrderBook` owns a `std::mutex` that protects its bid/ask levels, order index, ID counter, and matching operations. There is **no submission queue and no dedicated matching thread**.
+Multiple producer threads call `OrderBook::addOrder()` or `OrderBook::cancelOrder()` **directly**. The `OrderBook` owns a `std::mutex` that protects its bid/ask levels, order index, ID counter, and matching operations. There is **no submission queue and no dedicated matching thread**.
 
 ```text
 Producer Thread 1 ----\
-Producer Thread 2 -----+--> OrderBook::AddOrder() / CancelOrder()
+Producer Thread 2 -----+--> OrderBook::addOrder() / cancelOrder()
 Producer Thread 3 ----/                |
                                      v
                               Acquire book mutex
@@ -170,11 +176,11 @@ Producer Thread 3 ----/                |
 
 ### Synchronization and ordering
 
-- `AddOrder()` acquires the book's mutex before accessing or modifying shared state. It performs insertion and synchronous matching while holding the lock, then releases it automatically using RAII (`std::lock_guard<std::mutex>` is a suitable starting point).
-- `CancelOrder()` acquires **the same mutex** before looking up or removing an order.
+- `addOrder()` acquires the book's mutex before accessing or modifying shared state. It performs insertion and synchronous matching while holding the lock, then releases it automatically using RAII (`std::lock_guard<std::mutex>` is a suitable starting point).
+- `cancelOrder()` acquires **the same mutex** before looking up or removing an order.
 - Only one thread at a time can modify or match orders in a particular book. Different books can be processed concurrently if each has its own mutex.
 - For simultaneous submissions, **mutex acquisition determines which call enters the critical section first**. Thread start time does not establish order priority. Within a price level, orders are matched FIFO in the sequence they were inserted.
 - Keep the entire operation that modifies book state inside the protected critical section. Avoid exposing internal `Order&`, pointers, or iterators after unlocking.
-- `MatchOrders()` is private and is called while `AddOrder()` already holds the mutex; it must **not** attempt to lock that same non-recursive mutex again.
+- `matchOrders()` is private and is called while `addOrder()` already holds the mutex; it must **not** attempt to lock that same non-recursive mutex again.
 - The `OrderBook` continues to own active `Order` objects directly in `std::list<Order>`. The order index holds non-owning iterators; `std::shared_ptr<Order>` is unnecessary.
-- A returned `Trade` vector is a value that callers can safely use after the mutex is released. `AddOrder()` returns `AddOrderResult` by value with the optional assigned ID, remaining quantity at submission completion, and trades.
+- A returned `Trade` vector is a value that callers can safely use after the mutex is released. `addOrder()` returns `AddOrderResult` by value with the optional assigned ID, remaining quantity at submission completion, and trades.

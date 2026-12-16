@@ -1,0 +1,44 @@
+#pragma once
+
+#include "AddOrderResult.h"
+#include "Order.h"
+#include "OrderLocation.h"
+#include "Side.h"
+#include "Trade.h"
+
+#include <cstdint>
+#include <functional>
+#include <list>
+#include <map>
+#include <mutex>
+#include <unordered_map>
+#include <vector>
+
+namespace exchange {
+
+class OrderBook
+{
+private:
+    std::map<std::uint64_t, std::list<Order>, std::greater<std::uint64_t>> bids_;
+    std::map<std::uint64_t, std::list<Order>, std::less<std::uint64_t>> asks_;
+    std::unordered_map<std::uint64_t, OrderLocation> orders_;
+    std::uint64_t nextOrderID_{1};
+    std::mutex mutex_;
+
+public:
+    OrderBook() = default;
+    
+    OrderBook(const OrderBook&) = delete;
+    OrderBook& operator=(const OrderBook&) = delete;
+
+    OrderBook(OrderBook&&) = delete;
+    OrderBook& operator=(OrderBook&&) = delete;
+    
+    AddOrderResult addOrder(Side side, std::uint64_t price, std::uint64_t quantity);
+    bool cancelOrder(std::uint64_t orderID);
+
+private:
+    std::vector<Trade> matchOrders();
+};
+
+} // namespace exchange

@@ -1,0 +1,7 @@
+#include "Order.h"
+#include "OrderBook.h"
+#include "OrderLocation.h"
+#include "AddOrderResult.h"
+#include "Side.h"
+#include "Trade.h"
+#include "TradeInfo.h"
