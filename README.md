@@ -107,15 +107,6 @@
 +--------------------------------------------------+
 ```
 
-## Member layout and alignment
-
-- In `Order`, group the four `std::uint64_t` fields before `Side` to avoid padding between the enum and subsequent 8-byte-aligned fields. Assuming a 4-byte `Side` and 8-byte alignment, this typically reduces `sizeof(Order)` from **40 to 40 bytes**: the original layout had 4 bytes of internal padding; the reordered layout has 4 bytes of tail padding. **So reordering does not reduce the size of `Order` on that common ABI**, although it groups like-aligned fields.
-- In `OrderLocation`, placing `Side` last similarly moves padding to the end. On a typical 64-bit ABI with an 8-byte list iterator and 4-byte `Side`, its size remains **24 bytes**.
-- `TradeInfo` and `Trade` already consist of uniformly aligned members, so no reordering is needed.
-- `AddOrderResult` places the vector first, then the optional ID and quantity. Its exact size and padding depend on the standard library and ABI; this order is not guaranteed to be smaller than alternatives.
-- `OrderBook` contains standard-library containers and a mutex whose sizes and alignment are implementation-dependent. Leave their order based on readability unless measurements justify a change; the objects stored in maps and lists are separately allocated.
-- **Verify rather than assume:** use `sizeof`, `alignof`, and, for standard-layout types, `offsetof` on your compiler and target platform. Member initialization follows **declaration order**, not constructor initializer-list order, so update initializer lists if you reorder fields.
-
 ## Supporting types and containers
 
 - `OrderId`, `Price`, `Quantity`: aliases for `std::uint64_t`.
