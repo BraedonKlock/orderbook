@@ -47,3 +47,13 @@ target_compile_options(orderbook PRIVATE
     $<$<AND:$<CONFIG:Release>,$<CXX_COMPILER_ID:GNU>>:-O3>
     $<$<AND:$<CONFIG:Release>,$<CXX_COMPILER_ID:GNU>>:-march=native>
 )
+
+# Exchange executable
+add_executable(exchange
+    src/main.cpp
+)
+
+# Link executable against order book library
+target_link_libraries(exchange PRIVATE
+    orderbook
+)
