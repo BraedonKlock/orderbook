@@ -34,11 +34,11 @@ public:
     OrderBook(OrderBook&&) = delete;
     OrderBook& operator=(OrderBook&&) = delete;
     
-    AddOrderResult addOrder(Side side, std::uint64_t price, std::uint64_t quantity);
-    bool cancelOrder(std::uint64_t orderID);
+    [[nodiscard]] AddOrderResult addOrder(Side side, std::uint64_t price, std::uint64_t quantity);
+    [[nodiscard]] bool cancelOrder(std::uint64_t orderID);
 
 private:
-    std::vector<Trade> matchOrders();
+    [[nodiscard]] std::vector<Trade> matchOrders();
 };
 
 } // namespace exchange

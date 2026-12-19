@@ -1,6 +1,6 @@
-#include "OrderBook.h"
 #include "AddOrderResult.h"
 #include "ExchangeError.h"
+#include "OrderBook.h"
 #include "Side.h"
 
 #include <exception>

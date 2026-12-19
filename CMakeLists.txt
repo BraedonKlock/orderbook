@@ -16,6 +16,7 @@ find_package(Threads REQUIRED)
 # Order book library
 add_library(orderbook STATIC
     src/Order.cpp
+    src/OrderBook.cpp
 )
 
 # Header files
