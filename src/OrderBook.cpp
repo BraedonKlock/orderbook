@@ -1,6 +1,7 @@
 #include "ExchangeError.h"
 #include "OrderBook.h"
 
+#include <algorithm>
 #include <iterator>
 #include <optional>
 #include <utility>
@@ -85,5 +86,59 @@ bool exchange::OrderBook::cancelOrder(std::uint64_t orderID)
 
 std::vector<exchange::Trade> exchange::OrderBook::matchOrders()
 {
-    return {};
+    std::vector<exchange::Trade> trades{};
+
+    while (!bids_.empty() && !asks_.empty())
+    {
+        auto bestBidIterator{bids_.begin()};
+        auto bestAskIterator{asks_.begin()};
+
+        if (bestBidIterator->first < bestAskIterator->first)
+            break;
+
+        auto bidOrderIterator{bestBidIterator->second.begin()};
+        auto askOrderIterator{bestAskIterator->second.begin()};
+
+        std::uint64_t bidQuantity{bidOrderIterator->getRemainingQuantity()};
+        std::uint64_t askQuantity{askOrderIterator->getRemainingQuantity()};
+        std::uint64_t tradeQuantity{std::min(bidQuantity, askQuantity)};
+
+        Trade trade{
+            TradeInfo{
+                bidOrderIterator->getOrderID(),
+                bidOrderIterator->getPrice(),
+                tradeQuantity
+            },
+            TradeInfo{
+                askOrderIterator->getOrderID(),
+                askOrderIterator->getPrice(),
+                tradeQuantity
+            }
+         };
+        
+        trades.push_back(trade);
+
+        bidOrderIterator->fill(tradeQuantity);
+        askOrderIterator->fill(tradeQuantity);
+        
+        if (bidOrderIterator->isFilled())
+        {
+            orders_.erase(bidOrderIterator->getOrderID());
+            bestBidIterator->second.erase(bidOrderIterator);
+
+            if (bestBidIterator->second.empty())
+                bids_.erase(bestBidIterator);
+        }
+
+        if (askOrderIterator->isFilled())
+        {
+            orders_.erase(askOrderIterator->getOrderID());
+            bestAskIterator->second.erase(askOrderIterator);
+            
+            if(bestAskIterator->second.empty())
+                asks_.erase(bestAskIterator);
+        }
+    }
+
+    return trades;
 }
