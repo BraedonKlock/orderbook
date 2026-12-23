@@ -4,6 +4,7 @@
 #include "RequestQueue.h"
 #include "TradingPair.h"
 
+#include <stop_token>
 #include <thread>
 
 namespace exchange {
@@ -13,17 +14,14 @@ class MatchingWorker
 private:
     OrderBook orderBook_;
     RequestQueue queue_;
-    std::thread thread_;
+    std::jthread thread_;
 
-    void run();
+    void run(std::stop_token stopToken);
 
 public:
     explicit MatchingWorker(TradingPair pair) : orderBook_{pair} {};
     
-    ~MatchingWorker()
-    {
-        stop()
-    };
+    ~MatchingWorker() = default;
 
     void start();
     void stop();
