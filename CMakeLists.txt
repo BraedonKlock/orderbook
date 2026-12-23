@@ -58,3 +58,55 @@ add_executable(exchange
 target_link_libraries(exchange PRIVATE
     orderbook
 )
+
+# GoogleTest
+include(FetchContent)
+
+FetchContent_Declare(
+    googletest
+    URL https://github.com/google/googletest/archive/refs/tags/v1.17.0.zip
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+
+FetchContent_MakeAvailable(googletest)
+
+# Enable testing
+enable_testing()
+
+# Test executable
+add_executable(orderbook_tests
+    tests/OrderBookTests.cpp
+)
+
+# Link tests against the order book library and GoogleTest
+target_link_libraries(orderbook_tests PRIVATE
+    orderbook
+    GTest::gtest_main
+)
+
+# Register GoogleTest tests with CTest
+include(GoogleTest)
+
+gtest_discover_tests(orderbook_tests)
+
+
+# Google Benchmark
+set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+
+FetchContent_Declare(
+    googlebenchmark
+    URL https://github.com/google/benchmark/archive/refs/tags/v1.9.4.zip
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+
+FetchContent_MakeAvailable(googlebenchmark)
+
+# Benchmark executable
+add_executable(orderbook_benchmarks
+    benchmarks/OrderBookBenchmarks.cpp
+)
+
+target_link_libraries(orderbook_benchmarks PRIVATE
+    orderbook
+    benchmark::benchmark
+)
