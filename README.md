@@ -1,252 +1,402 @@
-# C++ Order Book — Phase 1 Design and Architecture
+# High-Performance C++ Trading Exchange
 
-This document describes the Phase 1 order book architecture, public interfaces, matching behavior, concurrency model, and error-handling policy. All types are defined in the `exchange` namespace, with one header per type under `include/`.
+A multithreaded trading exchange written in C++, designed to
+support concurrent order execution, multiple trading markets,
+atomic cross-asset trading and remote client communication.
 
-### Order
+The project focuses on low-latency execution, concurrency,
+efficient data structures and measurable performance through
+systematic benchmarking and profiling.
 
-```text
-+-------------------------------------------------------------------------------------+
-|                                        Order                                        |
-+-------------------------------------------------------------------------------------+
-| - const std::uint64_t orderID_                                                      |
-| - const std::uint64_t price_                                                        |
-| - const std::uint64_t initialQuantity_                                              |
-| - std::uint64_t remainingQuantity_                                                  |
-| - const Side side_                                                                  |
-+-------------------------------------------------------------------------------------+
-| + Order(std::uint64_t id, Side side, std::uint64_t price, std::uint64_t quantity)   |
-| + std::uint64_t getOrderID() const                                                  |
-| + Side getSide() const                                                              |
-| + std::uint64_t getPrice() const                                                    |
-| + std::uint64_t getInitialQuantity() const                                          |
-| + std::uint64_t getRemainingQuantity() const                                        |
-| + void fill(std::uint64_t quantity)                                                 |
-| + bool isFilled() const                                                             |
-+-------------------------------------------------------------------------------------+
-```
+**Project Status:** In active development — Phase 2 of 6
 
-`orderID_`, `price_`, `initialQuantity_`, and `side_` are `const`: they are fixed when the order is created, and the compiler enforces that no member function changes them. Only `remainingQuantity_` changes, through `fill()`. As a result, `Order` can be copied or moved into a new object but cannot be assigned to (`operator=` is deleted). Orders are stored in `std::list<Order>`, which does not require assignment of existing elements. Containers or algorithms that do assign (for example `std::vector<Order>` insert/erase or `std::sort`) are not used with `Order`.
+## Table of Contents
 
-### OrderBook
+- [Overview](#overview)
+- [Project Goals](#project-goals)
+- [Current Features](#current-features)
+- [System Architecture](#system-architecture)
+- [Architectural Decisions](#architectural-decisions)
+- [Development Roadmap](#development-roadmap)
+- [Performance and Benchmarking](#performance-and-benchmarking)
+- [Testing and Reliability](#testing-and-reliability)
+- [Technologies](#technologies)
 
-```text
-+-------------------------------------------------------------------------------------+
-|                                      OrderBook                                      |
-+-------------------------------------------------------------------------------------+
-| - std::map<std::uint64_t, std::list<Order>, std::greater<std::uint64_t>> bids_      |
-| - std::map<std::uint64_t, std::list<Order>, std::less<std::uint64_t>> asks_         |
-| - std::unordered_map<std::uint64_t, OrderLocation> orders_                          |
-| - std::uint64_t nextOrderID_{1}                                                     |
-| - std::mutex mutex_                                                                 |
-+-------------------------------------------------------------------------------------+
-| + OrderBook()                                                                       |
-| + AddOrderResult addOrder(Side side, std::uint64_t price, std::uint64_t quantity)   |
-| + bool cancelOrder(std::uint64_t orderID)                                           |
-| - std::vector<Trade> matchOrders()                                                  |
-+-------------------------------------------------------------------------------------+
-```
+---
 
-### ExchangeError (enum)
+## Overview
 
-```text
-+--------------------------------------------------+
-|              ExchangeError <<enum>>              |
-+--------------------------------------------------+
-| None                                             |
-| InvalidSide                                      |
-| InvalidPrice                                     |
-| InvalidQuantity                                  |
-+--------------------------------------------------+
-```
+This project implements a trading exchange from the ground up
+in C++, with an emphasis on performance, correctness and
+scalability.
 
-`ExchangeError` represents expected submission failures. `None` indicates that the submission was accepted. An invalid `Side` value (for example, one created with an explicit cast) is rejected just like invalid price or quantity. The error enum is independent of operation-specific result structures.
+At its core, the exchange uses a limit order book and matching
+engine to match buy and sell orders according to price-time
+priority.
 
-### AddOrderResult
+The exchange is being extended to support multiple independent
+trading markets, concurrent request processing and cross-asset
+trading through intermediate markets.
 
-```text
-+--------------------------------------------------+
-|                  AddOrderResult                  |
-+--------------------------------------------------+
-| + std::optional<std::uint64_t> orderID           |
-| + std::uint64_t remainingQuantity                |
-| + std::vector<Trade> trades                      |
-| + ExchangeError error{ExchangeError::None}        |
-+--------------------------------------------------+
-|                   (no methods)                   |
-+--------------------------------------------------+
-```
+The completed system will allow remote clients to connect
+through a JSON-RPC interface to submit orders, cancel orders,
+retrieve market information and execute cross-asset trades.
 
-### OrderLocation (own header: `include/OrderLocation.h`)
+This project is independently designed and implemented as an
+exploration of high-performance C++ systems engineering.
 
-`OrderLocation` is a standalone struct in its own header, not a nested struct of `OrderBook`. It is an internal indexing type used by `OrderBook::orders_`.
+## Project Goals
 
-```text
-+--------------------------------------------------+
-|                  OrderLocation                   |
-+--------------------------------------------------+
-| + std::uint64_t price                            |
-| + std::list<Order>::iterator iterator            |
-| + Side side                                      |
-+--------------------------------------------------+
-|                   (no methods)                   |
-+--------------------------------------------------+
-```
+- Build a low-latency, high-throughput matching engine.
+- Scale order execution across multiple CPU cores.
+- Minimize lock contention and unnecessary shared mutable state.
+- Support concurrent execution across independent markets.
+- Implement liquidity-aware cross-asset pathfinding.
+- Guarantee atomic execution of multi-market trades.
+- Support concurrent remote clients through JSON-RPC.
+- Identify and eliminate performance bottlenecks through
+  profiling and reproducible benchmarks.
 
-### TradeInfo
+## Current Features
+
+The core order book and matching engine have been implemented.
+
+### Implemented
+
+- Limit order submission and cancellation.
+- Price-time priority matching.
+- Partial and complete order fills.
+- FIFO order execution within individual price levels.
+- Fixed-point integer representation of prices and quantities.
+- Hash-based order indexing for efficient cancellation.
+- Mutex-protected order book operations.
+- Concurrent order submission.
+- Input validation and structured error handling.
+- Automated correctness tests.
+- Initial performance benchmarks.
+
+### In Development
+
+- Multiple trading pairs and independent order books.
+- Exchange-level market registration and request routing.
+- Dedicated matching workers.
+- Thread-safe request queues.
+- Asynchronous request processing.
+- Market-local order ID generation.
+- Multi-market concurrency and scalability benchmarks.
+
+## System Architecture
+
+The following diagram represents the intended system
+architecture. The matching engine is implemented, while the
+remaining components are being developed incrementally.
 
 ```text
-+--------------------------------------------------+
-|                    TradeInfo                     |
-+--------------------------------------------------+
-| + std::uint64_t orderID                          |
-| + std::uint64_t price                            |
-| + std::uint64_t quantity                         |
-+--------------------------------------------------+
-|                   (no methods)                   |
-+--------------------------------------------------+
+                       Remote Clients
+                             |
+                      HTTP / JSON-RPC
+                             |
+                         RPC Server
+                             |
+                          Exchange
+                             |
+        +--------------------+--------------------+
+        |                    |                    |
+   Market Router        PathFinder       TransactionCoordinator
+        |                    |                    |
+        |              Market Snapshots           |
+        |                                         |
+   +----+----------+-----------+                  |
+   |               |           |                  |
+ Queue A         Queue B     Queue C              |
+   |               |           |                  |
+ Worker A        Worker B    Worker C             |
+   |               |           |                  |
+ OrderBook A    OrderBook B  OrderBook C           |
+ XRP/USD        BTC/USD      ETH/BTC               |
+ Mutex A        Mutex B      Mutex C               |
+   ^               ^           ^                  |
+   |               |           |                  |
+   +---------------+-----------+------------------+
+             Atomic Multi-Market Execution
 ```
 
-### Trade
+### Component Responsibilities
 
-```text
-+--------------------------------------------------+
-|                      Trade                       |
-+--------------------------------------------------+
-| + TradeInfo bidTrade                             |
-| + TradeInfo askTrade                             |
-+--------------------------------------------------+
-|                   (no methods)                   |
-+--------------------------------------------------+
-```
-
-### Side (enum)
-
-```text
-+--------------------------------------------------+
-|                  Side <<enum>>                   |
-+--------------------------------------------------+
-| Buy                                              |
-| Sell                                             |
-+--------------------------------------------------+
-```
-
-## Supporting types and containers
-
-- `Side`: scoped enum with `Buy` and `Sell`.
-- `ExchangeError`: scoped enum for expected operation failures (`None`, `InvalidSide`, `InvalidPrice`, `InvalidQuantity`).
-- Order IDs, prices, and quantities are all `std::uint64_t`.
-- `bids_`: `std::map<std::uint64_t, std::list<Order>, std::greater<std::uint64_t>>` — keyed by price, highest bid first.
-- `asks_`: `std::map<std::uint64_t, std::list<Order>, std::less<std::uint64_t>>` — keyed by price, lowest ask first.
-- `std::list<Order>::iterator`: non-owning iterator to an order within its price level, stored in `OrderLocation`.
-- `orders_`: `std::unordered_map<std::uint64_t, OrderLocation>` — maps an order ID to its location; used to find live orders for cancellation.
-
-## Responsibilities
-
-| Type | Responsibility |
+| Component | Responsibility |
 |---|---|
-| `Order` | Represents one order, tracks remaining quantity, validates fills. |
-| `OrderBook` | Owns bid/ask levels and order index; accepts, cancels, and matches orders using price-time priority. |
-| `OrderLocation` | Records side, price, and list iterator for locating an active order. |
-| `AddOrderResult` | Reports acceptance or rejection via an optional order ID, error code, remaining quantity immediately after matching, and any trades produced by submission. |
-| `ExchangeError` | Identifies expected validation failures without throwing exceptions. |
-| `TradeInfo` | Records one participating order's ID, limit price, and executed quantity. |
-| `Trade` | Records the bid and ask sides of one execution. |
+| OrderBook | Order storage, matching and cancellation. |
+| Exchange | Market management and request routing. |
+| MatchingWorker | Dedicated execution thread for assigned markets. |
+| RequestQueue | Thread-safe asynchronous request transfer. |
+| MarketSnapshot | Read-only market depth and liquidity information. |
+| PathFinder | Discovery and evaluation of cross-asset trading paths. |
+| TransactionCoordinator | Atomic execution across multiple markets. |
+| RPCServer | External client communication and request handling. |
 
-## Matching behavior
+## Architectural Decisions
 
-1. `addOrder` inserts an order at the back of the appropriate price-level list (FIFO within a price).
-2. `matchOrders` compares the best bid and best ask while their prices cross.
-3. Each execution fills the smaller remaining quantity and produces **one `Trade`** with two `TradeInfo` values.
-4. Filled orders are removed from their lists and the ID index; empty price levels are removed.
-5. `matchOrders` returns a `std::vector<Trade>`. An order may produce zero, one, or many trades.
-6. `addOrder` validates `side`, `price`, and `quantity` before changing book state or assigning an ID. Invalid side, zero price, or zero quantity return `AddOrderResult` with the appropriate `ExchangeError`, rather than throwing.
-7. A rejected submission has `orderID = std::nullopt`, `remainingQuantity = 0`, an empty `trades` vector, and a non-`None` `error`. No order ID is assigned and the book is unchanged.
-8. An accepted submission has `error = ExchangeError::None` and an assigned `orderID`, even if it fills immediately and is removed from the active book. `remainingQuantity` is the unfilled quantity **immediately after this submission's matching**, not a live status value.
-9. Accepted submissions may rest without trades, partially fill and rest, or fill completely. A subsequent cancellation of an already-filled order returns `false`.
+### Efficient Order Book Data Structures
 
-### AddOrderResult outcomes
+The order book uses ordered price levels containing FIFO
+linked lists of orders, combined with a hash-based order index.
 
-| Outcome | `orderID` | `remainingQuantity` | `trades` | `error` |
-|---|---|---|---|---|
-| Rejected | `std::nullopt` | `0` | Empty | `InvalidSide`, `InvalidPrice`, or `InvalidQuantity` |
-| Accepted, resting | Assigned ID | Original quantity | Empty | `None` |
-| Accepted, partially filled | Assigned ID | Unfilled quantity | Executions | `None` |
-| Accepted, fully filled | Assigned ID | `0` | Executions | `None` |
+This provides:
 
+- Ordered access to the best available bid and ask prices.
+- Constant-time insertion into an existing price-level queue.
+- Average constant-time order ID lookup.
+- Efficient removal of individual orders.
+- Deterministic price-time priority matching.
 
-## Planned multithreaded architecture — direct submission
+### Fixed-Point Arithmetic
 
-Multiple producer threads call `OrderBook::addOrder()` or `OrderBook::cancelOrder()` **directly**. The `OrderBook` owns a `std::mutex` that protects its bid/ask levels, order index, ID counter, and matching operations. There is **no submission queue and no dedicated matching thread**.
+Prices and quantities are represented using 64-bit unsigned
+integers with a fixed scaling factor.
+
+This avoids floating-point rounding inconsistencies and
+provides deterministic financial calculations.
+
+### Independent Matching Workers
+
+The planned concurrency architecture assigns markets to
+dedicated matching workers, each with its own execution thread
+and request queue.
+
+Independent markets can execute concurrently without competing
+for a global exchange mutex.
+
+Workers may manage multiple markets, allowing the number of
+execution threads to be configured independently of the
+number of supported trading pairs.
+
+### Asynchronous Request Processing
+
+Requests will be transferred from producer threads to matching
+workers through independent Multiple Producer, Single Consumer
+(MPSC) queues.
+
+This separates request submission from order execution and
+limits synchronization to the relevant worker.
+
+Bounded queues will provide backpressure under heavy load,
+preventing uncontrolled memory growth.
+
+### Read-Only Market Routing
+
+Markets will be registered during exchange startup.
+
+Once execution begins, the routing table will remain immutable,
+allowing concurrent market lookups without requiring a global
+routing mutex.
+
+### Market-Local Order ID Generation
+
+Order identifiers will combine a unique market identifier with
+a market-local sequence number.
+
+This design avoids contention on a shared atomic counter and
+allows requests to be routed using information encoded directly
+within the order identifier.
+
+### Cross-Asset Trading
+
+The exchange will support asset conversions even when no direct
+trading market exists.
+
+For example:
 
 ```text
-Producer Thread 1 ----\
-Producer Thread 2 -----+--> OrderBook::addOrder() / cancelOrder()
-Producer Thread 3 ----/                |
-                                     v
-                              Acquire book mutex
-                                     |
-                                     v
-                            Update book / match
-                                     |
-                                     v
-                              Release book mutex
+XRP -> USD -> BTC -> ETH
 ```
 
-### Synchronization and ordering
+Available markets will be represented as a graph, with assets
+as vertices and trading pairs as edges.
 
-- `addOrder()` acquires the book's mutex before accessing or modifying shared state. It performs insertion and synchronous matching while holding the lock, then releases it automatically using RAII (`std::lock_guard<std::mutex>` is a suitable starting point).
-- `cancelOrder()` acquires **the same mutex** before looking up or removing an order.
-- Only one thread at a time can modify or match orders in a particular book. Different books can be processed concurrently if each has its own mutex.
-- For simultaneous submissions, **mutex acquisition determines which call enters the critical section first**. Thread start time does not establish order priority. Within a price level, orders are matched FIFO in the sequence they were inserted.
-- Keep the entire operation that modifies book state inside the protected critical section. Avoid exposing internal `Order&`, pointers, or iterators after unlocking.
-- `matchOrders()` is private and is called while `addOrder()` already holds the mutex; it must **not** attempt to lock that same non-recursive mutex again.
-- The `OrderBook` continues to own active `Order` objects directly in `std::list<Order>`. The order index holds non-owning iterators; `std::shared_ptr<Order>` is unnecessary.
-- A returned `Trade` vector is a value that callers can safely use after the mutex is released. `addOrder()` returns `AddOrderResult` by value with the optional assigned ID, remaining quantity at submission completion, and trades.
+The pathfinding component will evaluate available liquidity,
+execution prices and expected output quantities to identify
+viable trading paths.
 
+Immutable market snapshots will allow liquidity discovery
+without locking every participating order book.
 
-## Error handling and logging policy
+### Atomic Multi-Market Execution
 
-### Expected operational failures: return results
+Cross-asset trades may require modifications to multiple
+independent order books.
 
-- `OrderBook::addOrder()` checks its arguments regardless of whether the caller is `main.cpp`, a benchmark, a test, or a future API server. The exchange library enforces its own invariants; a future website may also validate request formatting and user permissions.
-- Invalid submissions return `AddOrderResult` with a specific `ExchangeError`; they do **not** throw. `AddOrderResult` retains the assigned ID, remaining quantity, and generated trades for successful submissions.
-- `OrderBook::cancelOrder()` continues to return `false` if an order is not found. The cancellation interface does not currently distinguish among failure reasons.
-- Callers inspect `result.error`. The Phase 1 executable maps error codes to console diagnostics using a `switch`; an HTTP API adapter can map the same codes to HTTP responses (for example, HTTP 400). The order book itself does not print messages or depend on HTTP.
-- Rejected orders are expected events, not fatal application errors. Rejected submissions are excluded from the fatal-error log; a separate rejection or audit log is outside Phase 1 scope.
+The transaction coordinator will acquire participating market
+locks in a deterministic order, revalidate available liquidity
+and stage the required modifications before committing them.
 
-Example: error handling in the Phase 1 executable:
+The objective is to guarantee that either every leg of a
+cross-asset trade succeeds or none of the legs modify exchange
+state.
 
-```cpp
-auto result = book.addOrder(exchange::Side::Buy, 100, 0);
-if (result.error != exchange::ExchangeError::None)
-{
-    switch (result.error)
-    {
-        case exchange::ExchangeError::InvalidSide:
-            std::cerr << "Order rejected: invalid side\n";
-            break;
-        case exchange::ExchangeError::InvalidPrice:
-            std::cerr << "Order rejected: invalid price\n";
-            break;
-        case exchange::ExchangeError::InvalidQuantity:
-            std::cerr << "Order rejected: invalid quantity\n";
-            break;
-        case exchange::ExchangeError::None:
-            break;
-    }
-}
-```
+Markets not participating in the transaction can continue
+processing requests independently.
 
-### Unexpected internal failures: exceptions and safe shutdown
+### Separation of Networking and Exchange Logic
 
-- `Order::fill(quantity)` requires `quantity > 0` and `quantity <= remainingQuantity_`. A violation indicates a matching-engine programming error and throws `std::logic_error`; it is not represented by `ExchangeError`.
-- `matchOrders()` and `addOrder()` do not catch and silently ignore internal exceptions. Exceptions propagate to an application or worker-thread boundary.
-- The application catches unexpected exceptions, records a diagnostic in `errors.log`, and stops processing if order-book consistency cannot be guaranteed. Because matching may have partially modified state, Phase 1 does **not** attempt to continue after an unexpected matching exception; no rollback mechanism is planned.
-- Each producer thread catches exceptions at its thread entry boundary. A fatal matching error must trigger coordinated shutdown so other producers cannot keep modifying the affected book. Merely setting an atomic flag without coordinating in-flight submissions is insufficient.
-- Mutexes held through RAII (`std::lock_guard`) are released during exception unwinding, but unlocking does not guarantee that partially modified book state is consistent.
+The exchange core will remain independent of networking
+protocols, JSON serialization and external client interfaces.
 
-### File logging
+The RPC server and benchmark programs will use the same
+internal exchange interface.
 
-- An application-level logger appends unexpected errors to `errors.log`. Logging is performed by the application boundary, not by `Order` or `OrderBook`. Entries include a timestamp, severity, and relevant diagnostic context when available.
-- Concurrent logger calls are synchronized with a mutex. Logging failures are reported to `std::cerr` when possible.
-- The exchange library is independent of the user interface and logging mechanism. Phase 1 submits orders from `main.cpp`. A future API server can use the same public order-book interface without changing validation, result types, or exception contracts.
+This allows the matching engine to be tested and benchmarked
+independently of network overhead.
+
+## Development Roadmap
+
+| Phase | Description | Status |
+|---|---|---|
+| 1 | Order Book and Matching Engine | Complete |
+| 2 | Concurrent Multi-Market Exchange | In Progress |
+| 3 | Market Data and Liquidity Discovery | Planned |
+| 4 | Atomic Cross-Asset Trading | Planned |
+| 5 | Networking and JSON-RPC Server | Planned |
+| 6 | Performance Profiling and Optimization | Planned |
+
+### Phase 1 — Order Book and Matching Engine
+
+Implementation of the core matching algorithm, order
+management, efficient data structures, synchronization,
+correctness tests and initial performance benchmarks.
+
+### Phase 2 — Concurrent Multi-Market Exchange
+
+Implementation of multiple trading markets, dedicated matching
+workers, independent request queues, asynchronous execution
+and concurrent market routing.
+
+### Phase 3 — Market Data and Liquidity Discovery
+
+Implementation of immutable market snapshots, market graph
+representation and liquidity evaluation across multiple
+price levels.
+
+### Phase 4 — Atomic Cross-Asset Trading
+
+Implementation of graph-based trading path discovery,
+execution planning and atomic multi-market transaction
+coordination.
+
+### Phase 5 — Networking and JSON-RPC Server
+
+Implementation of a multithreaded server and terminal-based
+client supporting concurrent remote exchange requests.
+
+### Phase 6 — Performance Profiling and Optimization
+
+Systematic identification and optimization of bottlenecks
+related to synchronization, memory allocation, CPU cache
+behaviour and request processing.
+
+Detailed implementation tasks are available in [TODO.md](TODO.md).
+
+## Performance and Benchmarking
+
+Performance is a primary engineering objective throughout
+development.
+
+The benchmark suite is designed to evaluate both matching
+engine performance and overall system scalability.
+
+### Performance Metrics
+
+| Metric | Purpose |
+|---|---|
+| Order throughput | Measure completed orders per second. |
+| Matching latency | Measure time spent executing orders. |
+| Queue latency | Measure time spent waiting for execution. |
+| End-to-end latency | Measure total request completion time. |
+| Tail latency | Evaluate p95, p99 and p99.9 execution times. |
+| Multicore scalability | Evaluate throughput across workers and CPU cores. |
+| Lock contention | Identify synchronization bottlenecks. |
+| CPU cache behaviour | Identify inefficient memory access patterns. |
+| Memory allocation | Identify allocation overhead in critical paths. |
+
+### Optimization Methodology
+
+Performance optimizations will follow a measurement-driven
+approach:
+
+1. Establish a reproducible performance baseline.
+2. Profile the implementation.
+3. Identify measurable bottlenecks.
+4. Implement targeted optimizations.
+5. Benchmark the optimized implementation.
+6. Verify correctness and concurrency safety.
+7. Document performance improvements and trade-offs.
+
+Potential optimization areas include memory pools,
+cache-friendly data structures, false sharing prevention,
+lock-free queues, CPU thread affinity and allocation-free
+execution paths.
+
+Optimizations will only be introduced when profiling
+demonstrates a meaningful opportunity for improvement.
+
+### Benchmark Results
+
+Initial matching engine benchmarks have been implemented.
+
+Detailed performance results, hardware specifications,
+workload characteristics and before-and-after comparisons
+will be published as development progresses.
+
+## Testing and Reliability
+
+Correctness and concurrency safety are fundamental
+requirements of the exchange.
+
+The testing strategy includes:
+
+- Automated unit tests.
+- Integration tests.
+- Concurrent order submission tests.
+- Order book consistency validation.
+- Market isolation tests.
+- Atomic transaction validation.
+- Deadlock prevention tests.
+- Stress testing under sustained workloads.
+
+Memory safety and concurrency will be evaluated using:
+
+- **ThreadSanitizer** — data race detection.
+- **AddressSanitizer** — memory safety validation.
+- **UndefinedBehaviorSanitizer** — undefined behaviour detection.
+
+Testing and benchmarking are performed throughout development
+rather than being deferred until the final implementation.
+
+## Technologies
+
+| Category | Technologies and Concepts |
+|---|---|
+| Language | C++ |
+| Platform | Linux |
+| Build System | CMake |
+| Concurrency | Threads, mutexes, condition variables, futures and promises |
+| Data Structures | Ordered maps, hash maps, linked lists, queues and graphs |
+| Memory Management | RAII, smart pointers and deterministic resource ownership |
+| Networking (Planned) | TCP/IP, HTTP, JSON-RPC |
+| Networking Libraries (Proposed) | Boost.Asio, Boost.Beast |
+| Profiling | Linux perf |
+| Diagnostics | GDB, ThreadSanitizer, AddressSanitizer, UndefinedBehaviorSanitizer |
+| Version Control | Git, GitHub |
+
+---
+
+## Engineering Philosophy
+
+The objective of this project is not simply to implement a
+functional trading exchange, but to demonstrate the ability
+to design, implement, test and optimize a concurrent C++
+system with meaningful performance and correctness
+requirements.
+
+Architectural decisions are guided by correctness, measurable
+performance, maintainability and scalability rather than
+complexity for its own sake.
