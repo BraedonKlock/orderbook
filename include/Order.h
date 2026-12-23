@@ -17,11 +17,11 @@ private:
 
 public:
     Order(std::uint64_t id, Side side, std::uint64_t price, std::uint64_t quantity)
-        : orderID_(id),
-          price_(price),
-          initialQuantity_(quantity),
-          remainingQuantity_(quantity),
-          side_(side)
+        : orderID_{id},
+          price_{price},
+          initialQuantity_{quantity},
+          remainingQuantity_{quantity},
+          side_{side}
     {
     }
 

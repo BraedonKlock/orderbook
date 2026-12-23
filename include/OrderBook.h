@@ -5,6 +5,7 @@
 #include "OrderLocation.h"
 #include "Side.h"
 #include "Trade.h"
+#include "TradingPair.h"
 
 #include <cstdint>
 #include <functional>
@@ -19,6 +20,7 @@ namespace exchange {
 class OrderBook
 {
 private:
+    const TradingPair pair_;
     std::map<std::uint64_t, std::list<Order>, std::greater<std::uint64_t>> bids_;
     std::map<std::uint64_t, std::list<Order>, std::less<std::uint64_t>> asks_;
     std::unordered_map<std::uint64_t, OrderLocation> orders_;
@@ -26,7 +28,7 @@ private:
     std::mutex mutex_;
 
 public:
-    OrderBook() = default;
+    OrderBook(TradingPair pair) : pair_{pair} {};
     
     OrderBook(const OrderBook&) = delete;
     OrderBook& operator=(const OrderBook&) = delete;

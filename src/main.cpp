@@ -1,7 +1,9 @@
 #include "AddOrderResult.h"
+#include "Asset.h"
+#include "Exchange.h"
 #include "ExchangeError.h"
-#include "OrderBook.h"
 #include "Side.h"
+#include "TradingPair.h"
 
 #include <exception>
 #include <fstream>
@@ -19,10 +21,26 @@ int main()
 
     try
     {
-        exchange::OrderBook book{};
+        exchange::Exchange exchange{};
+
+        exchange::TradingPair pair{
+            exchange::Asset::XRP,
+            exchange::Asset::USD
+        };
+
+        // Register the market
+        auto error{exchange.registerMarket(pair)};
+
+        if (error != exchange::ExchangeError::None)
+        {
+            std::cerr << "Failed to register market\n";
+            return 1;
+        }
 
         // Submit a buy order
-        auto result{book.addOrder(exchange::Side::Buy, 100, 50)};
+        auto result{
+            exchange.addOrder(pair, exchange::Side::Buy, 100, 50)
+        };
 
         // Handle expected errors
         if (result.error != exchange::ExchangeError::None)
@@ -42,6 +60,10 @@ int main()
                     break;
 
                 case exchange::ExchangeError::None:
+                    break;
+
+                default:
+                    std::cerr << "Order rejected: Exchange error\n";
                     break;
             }
         }
