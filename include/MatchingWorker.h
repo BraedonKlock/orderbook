@@ -1,6 +1,8 @@
 #pragma once
 
+#include "ExchangeError.h"
 #include "OrderBook.h"
+#include "Request.h"
 #include "RequestQueue.h"
 #include "TradingPair.h"
 
@@ -25,6 +27,7 @@ public:
 
     void start();
     void stop();
+    ExchangeError submitRequest(Request request);
 };
 
 } // namespace exchange

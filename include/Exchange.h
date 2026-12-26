@@ -18,7 +18,7 @@ private:
 
 public:
     ExchangeError submitRequest(Request request);
-    ExchangeError registerMarker(TradingPair pair);
+    ExchangeError registerMarket(TradingPair pair);
 
     void start();
     void stop();
