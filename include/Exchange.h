@@ -14,8 +14,9 @@ namespace exchange {
 class Exchange
 {
 private:
+    std::uint32_t nextMarketID_{1};
     std::unordered_map<TradingPair, MatchingWorking, TradingPairHash> markets_;
-
+    
 public:
     ExchangeError submitRequest(Request request);
     ExchangeError registerMarket(TradingPair pair);

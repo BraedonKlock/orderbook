@@ -21,7 +21,7 @@ private:
     void run(std::stop_token stopToken);
 
 public:
-    explicit MatchingWorker(TradingPair pair) : orderBook_{pair} {};
+    explicit MatchingWorker(TradingPair pair, std::uint16_t marketID) : orderBook_{pair, marketID} {};
     
     ~MatchingWorker() = default;
 

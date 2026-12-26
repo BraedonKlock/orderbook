@@ -20,7 +20,7 @@ exchange::AddOrderResult exchange::OrderBook::addOrder(Side side, std::uint64_t 
 
     std::lock_guard<std::mutex> lock{mutex_};
         
-    auto orderID{nextOrderID_};
+    auto orderID{(static_cast<std::uint64_t>(marketID_) << 48) | nextOrderID_};
     
     if (side == Side::Buy)
         bids_[price].emplace_back(orderID, side, price, quantity);

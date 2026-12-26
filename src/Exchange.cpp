@@ -1,11 +1,11 @@
 #include "Exchange.h"
 
-ExchangeError exchange::Exchange::submitRequest(Request request)
+exchange::ExchangeError exchange::Exchange::submitRequest(Request request)
 {
 
 }
 
-ExchangeError exchange::Exchange::registerMarket(TraidingPair pair)
+exchagne::ExchangeError exchange::Exchange::registerMarket(TraidingPair pair)
 {
 
 }
