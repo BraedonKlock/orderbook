@@ -32,6 +32,7 @@ void exchange::MatchingWorker::stop()
 
 exchange::ExchangeError exchange::MatchingWorker::submitRequest(Request request)
 {
-    // Put request into queue.
-    // Notify sleeping matching thread.
+    queue_.push(std::move(request));
+
+    return ExchangeError::none;
 }
