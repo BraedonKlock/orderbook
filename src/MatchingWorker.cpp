@@ -2,18 +2,22 @@
 
 void exchange::MatchingWorker::run()
 {
-    // Wait for a request.
-    // Remove request from queue.
-    // Execute request.
-    // Repeat.
+    // 1. Wait until a request is available or shutdown is requested.
+    // 2. Remove the next request from the queue.
+    // 3. Determine the request type.
+    // 4. Execute the corresponding OrderBook function.
+    // 5. Return or publish the execution result.
+    // 6. Repeat until shutdown is requested and the queue is empty.
 }
 
 void exchange::MatchingWorker::start()
 {
-    thread_ = std::jthread{[this](std::stop_token stopToken)
-                           {
-                                run(stopToken);
-                           }
+    thread_ = std::jthread
+    {
+        [this](std::stop_token stopToken)
+        {
+            run(stopToken);
+        }
     };
 }
 
@@ -26,7 +30,7 @@ void exchange::MatchingWorker::stop()
     }
 }
 
-exchange::ExchangeError exchange::MatchingWorker::SubmitRequest(Request request)
+exchange::ExchangeError exchange::MatchingWorker::submitRequest(Request request)
 {
     // Put request into queue.
     // Notify sleeping matching thread.
