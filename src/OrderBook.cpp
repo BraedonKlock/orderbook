@@ -18,8 +18,6 @@ exchange::AddOrderResult exchange::OrderBook::addOrder(Side side, std::uint64_t 
     if (quantity == 0)
         return {std::nullopt, 0, {}, ExchangeError::InvalidQuantity};
 
-    std::lock_guard<std::mutex> lock{mutex_};
-        
     auto orderID{(static_cast<std::uint64_t>(marketID_) << 48) | nextOrderID_};
     
     if (side == Side::Buy)
@@ -51,8 +49,6 @@ exchange::AddOrderResult exchange::OrderBook::addOrder(Side side, std::uint64_t 
 
 bool exchange::OrderBook::cancelOrder(std::uint64_t orderID)
 {
-    std::lock_guard<std::mutex> lock{mutex_};
-
     auto orderIndexIterator{orders_.find(orderID)};
 
     if (orderIndexIterator == orders_.end())
