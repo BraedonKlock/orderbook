@@ -1,5 +1,0 @@
-if(EXISTS "/home/braedonk/AcademicProjects/exchange/orderbook/build-release/orderbook_tests[1]_tests.cmake")
-  include("/home/braedonk/AcademicProjects/exchange/orderbook/build-release/orderbook_tests[1]_tests.cmake")
-else()
-  add_test(orderbook_tests_NOT_BUILT orderbook_tests_NOT_BUILT)
-endif()
