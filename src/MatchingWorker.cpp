@@ -52,5 +52,5 @@ exchange::ExchangeError exchange::MatchingWorker::submitRequest(Request request)
 {
     queue_.push(std::move(request));
 
-    return ExchangeError::none;
+    return ExchangeError::None;
 }

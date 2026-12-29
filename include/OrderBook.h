@@ -28,7 +28,7 @@ private:
     std::uint64_t nextOrderID_{1};
 
 public:
-    OrderBook(TradingPair pair) : pair_{pair}i, marketID_{marketID}{};
+    OrderBook(TradingPair pair, std::uint16_t marketID) : pair_{pair}, marketID_{marketID}{};
     
     OrderBook(const OrderBook&) = delete;
     OrderBook& operator=(const OrderBook&) = delete;

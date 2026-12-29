@@ -15,7 +15,7 @@ class Exchange
 {
 private:
     std::uint32_t nextMarketID_{1};
-    std::unordered_map<TradingPair, MatchingWorking, TradingPairHash> markets_;
+    std::unordered_map<TradingPair, MatchingWorker, TradingPairHash> markets_;
     std::unordered_map<std::uint16_t, MatchingWorker*> marketIDs_;
 
 public:

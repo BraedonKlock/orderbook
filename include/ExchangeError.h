@@ -9,6 +9,9 @@ enum class ExchangeError
     InvalidPrice,
     InvalidQuantity,
     InvalidRequest,
+    InvalidTradingPair,
+    MarketAlreadyExists,
+    MarketIDExhausted,
     MarketNotFound
 };
 
