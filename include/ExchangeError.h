@@ -7,7 +7,9 @@ enum class ExchangeError
     None,
     InvalidSide,
     InvalidPrice,
-    InvalidQuantity
+    InvalidQuantity,
+    InvalidRequest,
+    MarketNotFound
 };
 
 } // namespace exchange
