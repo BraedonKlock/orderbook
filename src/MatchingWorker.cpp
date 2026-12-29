@@ -1,13 +1,31 @@
 #include "MatchingWorker.h"
 
-void exchange::MatchingWorker::run()
+void exchange::MatchingWorker::run(std::stop_token stopToken)
 {
-    // 1. Wait until a request is available or shutdown is requested.
-    // 2. Remove the next request from the queue.
-    // 3. Determine the request type.
-    // 4. Execute the corresponding OrderBook function.
-    // 5. Return or publish the execution result.
-    // 6. Repeat until shutdown is requested and the queue is empty.
+    while (true)
+    {
+        auto request{queue_.pop(stopToken)};
+
+        if (!request.has_value())
+            break;
+
+        if (std::holds_alternative<AddOrderRequest>(*request))
+        {
+            const auto& addRequest{std::get<AddOrderRequest>(*request)};
+
+            auto result{orderBook_.addOrder(addRequest.side, addRequest.price, addRequest.quantity)};
+
+            // TODO: handle result
+        }
+        else if (std::holds_alternative<CancelOrderRequest>(*request))
+        {
+            const auto& cancelRequest{std::get<CancelOrderRequest>(*request)};
+
+            auto result{orderBook_.cancelOrder(cancelRequest.orderID)};
+
+            // TODO: handle result
+        }
+    }
 }
 
 void exchange::MatchingWorker::start()
