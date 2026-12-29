@@ -13,10 +13,13 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Threading support
 find_package(Threads REQUIRED)
 
-# Order book library
+# Exchange core library
 add_library(orderbook STATIC
     src/Order.cpp
     src/OrderBook.cpp
+    src/Exchange.cpp
+    src/MatchingWorker.cpp
+    src/RequestQueue.cpp
 )
 
 # Header files
@@ -54,7 +57,7 @@ add_executable(exchange
     src/main.cpp
 )
 
-# Link executable against order book library
+# Link executable against exchange core library
 target_link_libraries(exchange PRIVATE
     orderbook
 )
@@ -78,7 +81,7 @@ add_executable(orderbook_tests
     tests/OrderBookTests.cpp
 )
 
-# Link tests against the order book library and GoogleTest
+# Link tests against exchange core library and GoogleTest
 target_link_libraries(orderbook_tests PRIVATE
     orderbook
     GTest::gtest_main
@@ -88,7 +91,6 @@ target_link_libraries(orderbook_tests PRIVATE
 include(GoogleTest)
 
 gtest_discover_tests(orderbook_tests)
-
 
 # Google Benchmark
 set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)

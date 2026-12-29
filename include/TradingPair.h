@@ -7,7 +7,9 @@ namespace exchange {
 struct TradingPair
 {
     Asset base;
-    Asset Quote;
+    Asset quote;
+
+    bool operator==(const TradingPair&) const = default;
 };
 
 } // namespace exchange

@@ -21,7 +21,7 @@ void exchange::MatchingWorker::run(std::stop_token stopToken)
         {
             const auto& cancelRequest{std::get<CancelOrderRequest>(*request)};
 
-            auto result{orderBook_.cancelOrder(cancelRequest.orderID)};
+            [[maybe_unused]] auto result{orderBook_.cancelOrder(cancelRequest.orderID)};
 
             // TODO: handle result
         }
